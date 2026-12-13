@@ -1,61 +1,46 @@
 # notification-sound
 
-Plays a short chime when a session turn finishes, with the on/off switch right
-beside the session model selector and the full set of options in Settings.
+会话回合结束时在 Web GUI 里播放一声提示音。控制面在输入框的模型选择器旁；开关、音色与音量同时出现在设置 → 通用。声音由 Web Audio 实时合成，不携带音频文件；偏好保存在浏览器 `localStorage`，同一浏览器的所有会话共用。
 
-![The speaker toggle beside the model selector](../../screenshots/notification-sound-composer.png)
+## 使用
 
-## Where the controls live
-
-- **Composer tool row** — a speaker button immediately before the model
-  selector. Waves mean on, a slash means off; hovering explains the click
-  ("Turn off the notification sound").
-- **Settings → General → Notification sound** — the complete preference row:
-  the same on/off switch, the chime tone (`Low` / `Mid` / `High`), a volume
-  slider, and a `Preview` button. Choosing a tone previews it immediately; the
-  volume previews on release when the sound is on.
-
-Both controls share one preference, stored in the browser:
-
-| Key | Meaning |
+| 位置 | 操作 |
 |---|---|
-| `localStorage: dsh.notification-sound.enabled` | `on` / `off`, default on |
-| `localStorage: dsh.notification-sound.tone` | `low` / `mid` / `high`, default `mid` |
-| `localStorage: dsh.notification-sound.volume` | 0–100, default 100 |
+| 输入框工具栏（模型选择器左侧） | 扬声器按钮：波纹为开，斜杠为关；点击切换。 |
+| 设置 → 通用 → 通知提示音 | 开关、音色（低频 / 中频 / 高频）、音量、试听。 |
 
-Turning the sound on plays one preview chime, which also unlocks browser audio.
+![输入框工具栏中的提示音按钮](../../docs/notification-sound-composer.png)
 
-## When it sounds
+![设置 → 通用中的完整偏好行](../../docs/notification-sound-settings.png)
 
-The Client watches the session status table DSH already publishes and chimes
-when a session's running state goes from active to idle, so a finished turn
-produces one chime. The watcher is a frame-wide, invisible occupant, so it keeps
-working while Settings, Plugins, or another main panel covers the conversation,
-and it covers a turn that ran in a background session. A turn that ends after a
-failure or a manual stop also chimes, because the status table reports one
-idle transition; rapid back-to-back changes collapse into one sound. The sound
-is synthesized with Web Audio, so the plugin ships no audio file and works
-offline.
+偏好键：
 
-## Changing the voicings in code
+| 键 | 取值 | 默认 |
+|---|---|---|
+| `dsh.notification-sound.enabled` | `on` / `off` | `on` |
+| `dsh.notification-sound.tone` | `low` / `mid` / `high` | `mid` |
+| `dsh.notification-sound.volume` | 0–100 | `100` |
 
-The Settings row chooses among the presets in `client.js`; the notes themselves
-stay editable there. `TONE_PRESETS` holds three voicings, and `low`/`mid`/`high`
-each have `harmonic` (the quiet octave added for body) plus notes:
+## 何时发声
 
-```js
-{ frequency: 1046.5, at: 0, length: 0.55, peak: 0.16 }
-```
+Client 订阅 DSH 的 Session 状态表，在任一 Session 的 `running` 由 true 变为 false 时播放一次；监听器挂在根级 `shell.overlay`，停留在设置或插件页时同样生效。失败或被手动停止的回合同样只产生一次 idle 变化，因此也会发声。1.2 秒内的连续变化合并为一次。
 
-`frequency` is Hz (A4 = 440; `440 * 2 ** (semitones / 12)`), `at` and `length`
-are seconds, and `peak` is the note's 0–1 gain before the volume multiplier.
-After saving, reload the Client module (toggle this plugin off and on again, or
-reload the page).
+## 音色
 
-## Limitations
+| 预设 | 音符 | 延迟 | 衰减 | 音量 |
+|---|---|---|---|---|
+| low | C5 523.25 → G5 783.99 | 0 / 0.16 s | 0.75 / 0.85 s | 0.20 / 0.13 |
+| mid | C6 1046.5 → G6 1567.98 | 0 / 0.13 s | 0.55 / 0.65 s | 0.16 / 0.11 |
+| high | G6 1567.98 → D7 2349.32 | 0 / 0.10 s | 0.40 / 0.45 s | 0.12 / 0.08 |
 
-- Preferences are per browser, not synchronized through Host settings.
-- The volume ceiling is the synthesized chime's own level; 100% is quiet by
-  design.
-- The chime needs Web Audio. Browsers that block audio until a user gesture
-  stay silent until the first click or key press in the page.
+每个音由正弦波叠加一个低增益八度泛音构成；参数在 `client.js` 的 `TONE_PRESETS` 中，界面只负责选择预设。
+
+## 安装
+
+通过插件管理器添加本目录并启用；DSH 需要在 Web profile 下运行（Desktop 或 `dsh web`）。卸载时在插件管理器中移除该行，浏览器里的三个偏好键可手动清理。
+
+## 限制
+
+- 偏好按浏览器保存，不随 Host 设置同步。
+- 没有自定义音频文件，也没有音量以外的调节项。
+- 浏览器要求一次用户交互后才允许 Web Audio；开启开关或点击试听本身就会完成解锁。
