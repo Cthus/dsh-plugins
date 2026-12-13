@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Notification sound",
+    "description": "Plays a short chime when a session turn finishes. Choose low, mid, or high tone and set the volume in Settings → General → Notification sound, or turn it off and on from the speaker button beside the session model selector. Preferences belong to this browser."
+  }
+}
